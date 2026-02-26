@@ -97,14 +97,15 @@
         }
 
         <div class="card-image-wrapper">
-          <img [src]="product.imageUrl || 'https://placehold.co/300x220/1a1a2e/ffffff?text=' + product.name"
-            [alt]="product.name" class="card-image" (error)="onImgError($event, product.name)" />
+          <img [src]="product.imageUrl || 'assets/product-img/placeholder.png'" [alt]="product.name" class="card-image"
+            (error)="onImgError($event, product.name)" />
           <div class="image-overlay">
             <button class="quick-view-btn" [routerLink]="['/products', product.brand, product.id]">
               Quick View
             </button>
           </div>
         </div>
+
 
         <div class="card-body">
           <div class="card-meta">

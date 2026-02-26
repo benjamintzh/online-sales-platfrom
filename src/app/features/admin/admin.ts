@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -145,7 +145,10 @@ export class Admin implements OnInit {
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private cdr: ChangeDetectorRef,
+  ) {}
 
   ngOnInit(): void {
     this.loadDashboard();
@@ -163,7 +166,11 @@ export class Admin implements OnInit {
 
   loadDashboard(): void {
     this.http.get<DashboardStats>(`${this.API}/dashboard/stats`).subscribe({
-      next: (stats) => (this.stats = stats),
+      next: (stats) => {
+        this.stats = stats;
+        this.cdr.detectChanges();
+      },
+      error: (err) => console.error('Dashboard failed:', err),
     });
   }
 
@@ -171,7 +178,11 @@ export class Admin implements OnInit {
 
   loadUsers(): void {
     this.http.get<AdminUser[]>(`${this.API}/users`).subscribe({
-      next: (users) => (this.users = users),
+      next: (users) => {
+        this.users = users;
+        this.cdr.detectChanges();
+      },
+      error: (err) => console.error('Users failed:', err),
     });
   }
 
@@ -197,6 +208,7 @@ export class Admin implements OnInit {
         next: (updated) => {
           this.users = this.users.map((u) => (u.id === updated.id ? updated : u));
           this.showUserModal = false;
+          this.cdr.detectChanges();
         },
         error: () => alert('Failed to update user.'),
       });
@@ -213,6 +225,7 @@ export class Admin implements OnInit {
     this.http.patch(`${this.API}/users/${user.id}/toggle-status`, {}).subscribe({
       next: () => {
         user.status = user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        this.cdr.detectChanges();
       },
       error: () => alert('Failed to toggle user status.'),
     });
@@ -224,6 +237,7 @@ export class Admin implements OnInit {
       next: () => {
         this.users = this.users.filter((u) => u.id !== id);
         this.loadDashboard();
+        this.cdr.detectChanges();
       },
       error: () => alert('Failed to delete user.'),
     });
@@ -233,7 +247,11 @@ export class Admin implements OnInit {
 
   loadProducts(): void {
     this.http.get<AdminProduct[]>(this.PRODUCTS_API).subscribe({
-      next: (products) => (this.products = products),
+      next: (products) => {
+        this.products = products;
+        this.cdr.detectChanges();
+      },
+      error: (err) => console.error('Products failed:', err),
     });
   }
 
@@ -244,6 +262,7 @@ export class Admin implements OnInit {
         if (cats.length > 0 && this.newProduct.categoryId === 0) {
           this.newProduct.categoryId = cats[0].id;
         }
+        this.cdr.detectChanges();
       },
     });
   }
@@ -291,6 +310,7 @@ export class Admin implements OnInit {
             this.products = this.products.map((p) => (p.id === updated.id ? updated : p));
             this.showProductModal = false;
             this.loadDashboard();
+            this.cdr.detectChanges();
           },
           error: () => alert('Failed to update product.'),
         });
@@ -300,6 +320,7 @@ export class Admin implements OnInit {
           this.products = [...this.products, created];
           this.showProductModal = false;
           this.loadDashboard();
+          this.cdr.detectChanges();
         },
         error: () => alert('Failed to create product.'),
       });
@@ -319,6 +340,7 @@ export class Admin implements OnInit {
         .subscribe({
           next: (imageUrl) => {
             this.newProduct.imageUrl = imageUrl; // backend returns relative path
+            this.cdr.detectChanges();
           },
           error: () => alert('Image upload failed.'),
         });
@@ -331,6 +353,7 @@ export class Admin implements OnInit {
       next: () => {
         this.products = this.products.filter((p) => p.id !== id);
         this.loadDashboard();
+        this.cdr.detectChanges();
       },
       error: () => alert('Failed to delete product.'),
     });
@@ -352,7 +375,11 @@ export class Admin implements OnInit {
 
   loadOrders(): void {
     this.http.get<AdminOrder[]>(`${this.API}/orders`).subscribe({
-      next: (orders) => (this.orders = orders),
+      next: (orders) => {
+        this.orders = orders;
+        this.cdr.detectChanges();
+      },
+      error: (err) => console.error('Orders failed:', err),
     });
   }
 
@@ -374,6 +401,7 @@ export class Admin implements OnInit {
           this.orders = this.orders.map((o) => (o.id === updated.id ? updated : o));
           delete this.pendingStatus[order.id];
           this.loadDashboard();
+          this.cdr.detectChanges();
         },
         error: () => {
           alert('Failed to update order status.');
@@ -392,6 +420,7 @@ export class Admin implements OnInit {
       next: () => {
         this.orders = this.orders.filter((o) => o.id !== id);
         this.loadDashboard();
+        this.cdr.detectChanges();
       },
       error: () => alert('Failed to delete order.'),
     });
