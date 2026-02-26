@@ -7,6 +7,7 @@ import { Header } from '../../shared/header/header';
 import { Footer } from '../../shared/footer/footer';
 
 import { ProductService, ProductApiResponse } from '../../services/product-service';
+import { CartService } from '../../services/cart-service';
 
 @Component({
   selector: 'app-products',
@@ -17,6 +18,7 @@ import { ProductService, ProductApiResponse } from '../../services/product-servi
 })
 export class Products implements OnInit {
   private readonly productService = inject(ProductService);
+  private readonly cartService = inject(CartService);
   private readonly route = inject(ActivatedRoute);
 
   // ── State signals ──────────────────────────────────────────────────────────
@@ -57,17 +59,8 @@ export class Products implements OnInit {
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   ngOnInit(): void {
-    // Pre-select brand filter when navigating via /products/:brand route
-    this.route.params.subscribe((params) => {
-      if (params['brand']) {
-        this.selectedBrands.set([params['brand']]);
-      }
-    });
-
     this.loadData();
   }
-
-  // ── Data loading ───────────────────────────────────────────────────────────
 
   loadData(): void {
     this.loading.set(true);
@@ -81,9 +74,19 @@ export class Products implements OnInit {
         this.products.set(products);
         this.brands.set(brands);
 
-        // Derive unique categories from the product list
         const cats = [...new Set(products.map((p) => p.categoryName))];
         this.categories.set(cats);
+
+        // Apply brand filter AFTER brands are loaded, with case-insensitive match
+        const paramBrand = this.route.snapshot.params['brand'];
+        if (paramBrand) {
+          const matched = brands.find(
+            (b) => b.toLowerCase() === paramBrand.toLowerCase()
+          );
+          if (matched) {
+            this.selectedBrands.set([matched]);
+          }
+        }
 
         this.loading.set(false);
       },
@@ -144,6 +147,7 @@ export class Products implements OnInit {
   addToCart(product: ProductApiResponse): void {
     const qty = this.getQty(product.id);
     // TODO: wire up to a CartService
+    this.cartService.addItem(product.id, qty);
     console.log('Add to cart:', { product, qty });
 
     this.cartAdded.set({ ...this.cartAdded(), [product.id]: true });

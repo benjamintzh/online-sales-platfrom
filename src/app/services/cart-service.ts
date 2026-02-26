@@ -1,23 +1,27 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, forkJoin, of } from 'rxjs';
 import { catchError, switchMap, map } from 'rxjs/operators';
+
 import { AuthService } from '../core/auth/auth.service';
 
+// ── Public interface (used by components) ──────────────────────────────────
+
 export interface CartItem {
-  id: number;           // cart item ID from backend
+  id: number;           // cart-item ID from backend
   productId: number;
   name: string;         // productName
   brand: string;        // productBrand
-  type: string;
+  type: string;         // categoryName
   price: number;
   image: string;        // imageUrl
   quantity: number;
-  stock: number;        // fetched from GET /api/products/{id}
+  stock: number;        // enriched from GET /api/products/{id}
   subtotal: number;
 }
 
-// Raw shape from backend CartDto.CartItemResponse
+// ── Raw backend shapes ─────────────────────────────────────────────────────
+
 interface CartItemApi {
   id: number;
   productId: number;
@@ -35,25 +39,28 @@ interface CartApi {
   itemCount: number;
 }
 
-interface ProductApi {
+interface ProductStockApi {
   id: number;
   stock: number;
   categoryName: string;
 }
 
+// ── Service ────────────────────────────────────────────────────────────────
+
 @Injectable({ providedIn: 'root' })
 export class CartService {
+  private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
+
   private readonly CART_URL = 'http://localhost:8080/api/cart';
   private readonly PRODUCTS_URL = 'http://localhost:8080/api/products';
 
-  private itemsSubject = new BehaviorSubject<CartItem[]>([]);
-  items$ = this.itemsSubject.asObservable();
+  // BehaviorSubject keeps the cart reactive across the whole app
+  private readonly itemsSubject = new BehaviorSubject<CartItem[]>([]);
+  readonly items$ = this.itemsSubject.asObservable();
 
-  constructor(
-    private http: HttpClient,
-    private authService: AuthService
-  ) {
-    // Load cart from backend whenever user logs in
+  constructor() {
+    // Reload cart when user logs in; clear it on logout
     this.authService.currentUser$.subscribe(user => {
       if (user) {
         this.loadCart();
@@ -63,7 +70,7 @@ export class CartService {
     });
   }
 
-  // ── Public getters ──────────────────────────────────────────────────────────
+  // ── Synchronous getters (convenient for templates) ─────────────────────────
 
   get items(): CartItem[] {
     return this.itemsSubject.getValue();
@@ -73,20 +80,24 @@ export class CartService {
     return this.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   }
 
-  // ── API actions ─────────────────────────────────────────────────────────────
+  get itemCount(): number {
+    return this.items.reduce((sum, i) => sum + i.quantity, 0);
+  }
+
+  // ── API actions ────────────────────────────────────────────────────────────
 
   loadCart(): void {
     this.http.get<CartApi>(this.CART_URL).pipe(
-      switchMap(cart => this.enrichWithStock(cart.items))
+      switchMap(cart => this.enrichWithStock(cart.items)),
+      catchError(() => of([] as CartItem[])),
     ).subscribe({
       next: items => this.itemsSubject.next(items),
-      error: () => this.itemsSubject.next([]),
     });
   }
 
-  addItem(product: { id: number; name: string; brand: string; type: string; price: number; image: string; stock: number }, quantity: number): void {
-    this.http.post<CartApi>(this.CART_URL, { productId: product.id, quantity }).pipe(
-      switchMap(cart => this.enrichWithStock(cart.items))
+  addItem(productId: number, quantity: number): void {
+    this.http.post<CartApi>(this.CART_URL, { productId, quantity }).pipe(
+      switchMap(cart => this.enrichWithStock(cart.items)),
     ).subscribe({
       next: items => this.itemsSubject.next(items),
     });
@@ -94,7 +105,7 @@ export class CartService {
 
   updateQuantity(cartItemId: number, quantity: number): void {
     this.http.put<CartApi>(`${this.CART_URL}/${cartItemId}`, { quantity }).pipe(
-      switchMap(cart => this.enrichWithStock(cart.items))
+      switchMap(cart => this.enrichWithStock(cart.items)),
     ).subscribe({
       next: items => this.itemsSubject.next(items),
     });
@@ -102,7 +113,7 @@ export class CartService {
 
   removeItem(cartItemId: number): void {
     this.http.delete<CartApi>(`${this.CART_URL}/${cartItemId}`).pipe(
-      switchMap(cart => this.enrichWithStock(cart.items))
+      switchMap(cart => this.enrichWithStock(cart.items)),
     ).subscribe({
       next: items => this.itemsSubject.next(items),
     });
@@ -114,38 +125,36 @@ export class CartService {
     });
   }
 
-  // ── Stock enrichment ────────────────────────────────────────────────────────
+  // ── Private helpers ────────────────────────────────────────────────────────
 
   /**
-   * For each cart item, fetch the corresponding product to get its real stock
-   * and categoryName. Uses forkJoin so all requests fire in parallel.
+   * Enriches raw cart items with real stock + categoryName by firing
+   * one GET /api/products/{id} per item in parallel via forkJoin.
    */
   private enrichWithStock(cartItems: CartItemApi[]) {
-    if (cartItems.length === 0) {
-      return of([]);
-    }
+    if (cartItems.length === 0) return of([] as CartItem[]);
 
-    const productRequests = cartItems.map(item =>
-      this.http.get<ProductApi>(`${this.PRODUCTS_URL}/${item.productId}`).pipe(
-        catchError(() => of({ id: item.productId, stock: 0, categoryName: '' }))
+    const stockRequests = cartItems.map(item =>
+      this.http.get<ProductStockApi>(`${this.PRODUCTS_URL}/${item.productId}`).pipe(
+        catchError(() => of<ProductStockApi>({ id: item.productId, stock: 0, categoryName: '' })),
       )
     );
 
-    return forkJoin(productRequests).pipe(
+    return forkJoin(stockRequests).pipe(
       map(products =>
-        cartItems.map((item, index) => ({
+        cartItems.map((item, i): CartItem => ({
           id: item.id,
           productId: item.productId,
           name: item.productName,
           brand: item.productBrand,
-          type: products[index].categoryName,
+          type: products[i].categoryName,
           price: item.price,
           image: item.imageUrl,
           quantity: item.quantity,
-          stock: products[index].stock,   // real stock from product API
+          stock: products[i].stock,
           subtotal: item.subtotal,
         }))
-      )
+      ),
     );
   }
 }

@@ -1,58 +1,107 @@
+<app-header></app-header>
+
 <div class="page-wrapper">
-  <app-header />
+
+  <!-- ── Cart Page ── -->
   <main class="cart-page">
     <h1 class="cart-title">Shopping Cart</h1>
 
-    <ng-container *ngIf="items.length > 0; else emptyCart">
-      <div class="cart-items">
-        <div class="cart-item" *ngFor="let item of items; let i = index">
-          <span class="item-index">{{ i + 1 }}.</span>
+    @if (items().length > 0) {
 
-          <img [src]="item.image" [alt]="item.name" class="item-img" />
+    <!-- Item List -->
+    <div class="cart-items">
+      @for (item of items(); track item.id; let i = $index) {
+      <div class="cart-item" [class.low-stock]="item.stock > 0 && item.stock < 5">
 
-          <div class="item-info">
-            <h3>{{ item.name }}</h3>
-            <div class="item-bottom">
-              <div class="quantity-selector">
-                <input
-                  type="number"
-                  [value]="item.quantity"
-                  (change)="updateQuantity(item.id, $event)"
-                  min="1"
-                />
-                <div class="qty-arrows">
-                  <button (click)="increment(item)">▲</button>
-                  <button (click)="decrement(item)">▼</button>
-                </div>
-              </div>
-              <span class="item-price">RM {{ (item.price * item.quantity).toFixed(2) }}</span>
-            </div>
-          </div>
+        <!-- Index -->
+        <span class="item-index">{{ i + 1 }}.</span>
 
-          <button class="remove-btn" (click)="removeItem(item.id)" title="Remove">🗑</button>
+        <!-- Image -->
+        <div class="item-image-wrapper">
+          <img [src]="item.image || 'https://placehold.co/90x90/1a365d/ffffff?text=' + item.name" [alt]="item.name"
+            class="item-img" (error)="onImgError($event, item.name)" />
         </div>
+
+        <!-- Info -->
+        <div class="item-info">
+          <div class="item-meta">
+            <span class="item-brand">{{ item.brand }}</span>
+            <span class="item-type">{{ item.type }}</span>
+          </div>
+          <h3 class="item-name">{{ item.name }}</h3>
+          <span class="item-unit-price">{{ item.price | currency:'USD' }} each</span>
+
+          @if (item.stock > 0 && item.stock < 5) { <span class="stock-warning">⚠ Only {{ item.stock }} left</span>
+            }
+        </div>
+
+        <!-- Quantity control -->
+        <div class="qty-control">
+          <button class="qty-btn" (click)="decrement(item)" [disabled]="item.quantity <= 1">−</button>
+          <span class="qty-display">{{ item.quantity }}</span>
+          <button class="qty-btn" (click)="increment(item)" [disabled]="item.quantity >= item.stock">+</button>
+        </div>
+
+        <!-- Line total -->
+        <span class="item-subtotal">{{ item.price * item.quantity | currency:'USD' }}</span>
+
+        <!-- Remove -->
+        <button class="remove-btn" (click)="removeItem(item.id)" title="Remove item">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
+        </button>
+
       </div>
+      }
+    </div>
 
-      <div class="cart-divider"></div>
+    <!-- Divider -->
+    <div class="cart-divider"></div>
 
-      <div class="subtotal-row">
-        <span class="subtotal-label">Sub-Total :</span>
-        <span class="subtotal-value">RM {{ subtotal.toFixed(2) }}</span>
+    <!-- Summary -->
+    <div class="cart-summary">
+      <div class="summary-row">
+        <span class="summary-label">Items</span>
+        <span class="summary-value">{{ itemCount() }}</span>
       </div>
-
-      <div class="cart-divider"></div>
-
-      <div class="checkout-row">
-        <button class="checkout-btn" routerLink="/checkout">Checkout</button>
+      <div class="summary-row total-row">
+        <span class="summary-label">Subtotal</span>
+        <span class="summary-value total">{{ subtotal() | currency:'USD' }}</span>
       </div>
-    </ng-container>
+    </div>
 
-    <ng-template #emptyCart>
-      <div class="empty-cart">
-        <p>🛒 Your cart is empty.</p>
-        <a routerLink="/products" class="continue-link">Browse Products</a>
-      </div>
-    </ng-template>
+    <!-- Divider -->
+    <div class="cart-divider"></div>
+
+    <!-- Actions -->
+    <div class="cart-actions">
+      <button class="btn-clear" (click)="clearCart()">Clear Cart</button>
+      <a routerLink="/products" class="btn-continue">← Continue Shopping</a>
+      <button class="btn-checkout" routerLink="/checkout">
+        Checkout →
+      </button>
+    </div>
+
+    } @else {
+
+    <!-- Empty state -->
+    <div class="empty-cart">
+      <div class="empty-icon">🛒</div>
+      <h3>Your cart is empty</h3>
+      <p>Looks like you haven't added anything yet.</p>
+      <a routerLink="/products" class="btn-browse">Browse Products</a>
+    </div>
+
+    }
+
   </main>
-  <app-footer />
+
 </div>
+
+<app-footer></app-footer>

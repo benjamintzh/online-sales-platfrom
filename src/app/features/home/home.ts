@@ -1,6 +1,7 @@
-import { Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { Component, OnInit, signal, PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser, CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { Carousel } from '../../shared/carousel/carousel';
 import { Header } from '../../shared/header/header';
 import { Footer } from '../../shared/footer/footer';
@@ -15,30 +16,49 @@ import { ProductService } from '../../services/product-service';
 })
 export class Home implements OnInit {
   private platformId = inject(PLATFORM_ID);
+  private readonly productService = inject(ProductService);
+  private readonly router = inject(Router);
 
-  brands: string[] = [];
-  visibleBrands: string[] = [];
+  // ── State signals ──────────────────────────────────────────────────────────
+
+  brands = signal<string[]>([]);
+  loading = signal<boolean>(true);
+  error = signal<string | null>(null);
+  visibleBrands = signal<string[]>([]);
   startIndex = 0;
-
-  constructor(private productService: ProductService, private router: Router) {}
 
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) return;
+    this.loadData();
+  }
 
-    this.productService.getBrands().subscribe({
-      next: brands => {
-        this.brands = brands;
+  loadData(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    forkJoin({
+      brands: this.productService.getBrands(),
+    }).subscribe({
+      next: ({ brands }) => {
+        this.brands.set(brands);
+        this.loading.set(false);
         this.updateVisibleBrands();
+      },
+      error: () => {
+        this.error.set('Failed to load from Database. Please try again.');
+        this.loading.set(false);
       },
     });
   }
 
   updateVisibleBrands(): void {
-    this.visibleBrands = this.brands.slice(this.startIndex, this.startIndex + 4);
+    this.visibleBrands.set(
+      this.brands().slice(this.startIndex, this.startIndex + 4)
+    );
   }
 
   nextBrand(): void {
-    if (this.startIndex + 4 < this.brands.length) {
+    if (this.startIndex + 4 < this.brands().length) {
       this.startIndex++;
       this.updateVisibleBrands();
     }
@@ -53,5 +73,10 @@ export class Home implements OnInit {
 
   goToBrand(brand: string): void {
     this.router.navigate(['/products', brand.toLowerCase()]);
+  }
+
+  onLogoError(event: Event, brand: string): void {
+    (event.target as HTMLImageElement).src =
+      `https://placehold.co/120x60/1a365d/ffffff?text=${encodeURIComponent(brand)}`;
   }
 }

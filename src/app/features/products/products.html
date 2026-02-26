@@ -92,10 +92,7 @@
 
         @if (product.stock === 0) {
         <div class="card-badge sold-out">Out of Stock</div>
-        } @else if (product.id % 4 === 0) {
-        <div class="card-badge new">New</div>
         }
-
         <div class="card-image-wrapper">
           <img [src]="product.imageUrl || 'https://placehold.co/300x220/1a1a2e/ffffff?text=' + product.name"
             [alt]="product.name" class="card-image" (error)="onImgError($event, product.name)" />

@@ -1,5 +1,6 @@
 <div class="home-page">
   <app-header></app-header>
+
   <!-- Carousel Banner -->
   <section class="hero">
     <app-carousel></app-carousel>
@@ -8,42 +9,24 @@
   <!-- Brands Section -->
   <section class="brands">
     <h2>Our Brands</h2>
+
+    @if (loading()) {
     <div class="brand-list">
-      <img
-        *ngFor="let brand of visibleBrands"
-        [src]="'assets/logo/' + brand.toLowerCase() + '-logo.jpg'"
-        [alt]="brand"
-        (click)="goToBrand(brand)"
-        class="brand-logo"
-      />
+      <div class="brand-skeleton" *ngFor="let i of [1,2,3,4]"></div>
+    </div>
+    } @else if (error()) {
+    <p class="brand-error">{{ error() }}</p>
+    } @else {
+    <div class="brand-list">
+      <img *ngFor="let brand of visibleBrands()" [src]="'assets/logo/' + brand.toLowerCase() + '-logo.jpg'"
+        [alt]="brand" (click)="goToBrand(brand)" class="brand-logo" (error)="onLogoError($event, brand)" />
     </div>
 
-    <div class="brand-controls" *ngIf="brands.length > 4">
-      <button (click)="prevBrand()">‹</button>
-      <button (click)="nextBrand()">›</button>
+    <div class="brand-controls" *ngIf="brands().length > 4">
+      <button (click)="prevBrand()" [disabled]="startIndex === 0">&#8249;</button>
+      <button (click)="nextBrand()" [disabled]="startIndex + 4 >= brands().length">&#8250;</button>
     </div>
-  </section>
-
-  <!-- Top Sales Products -->
-  <section class="top-sales">
-    <h2>Top Sales Products</h2>
-    <div class="product-grid">
-      <div class="product-card">
-        <img src="assets/product1.jpg" alt="Product 1" />
-        <h3>Product 1</h3>
-        <p>$99.99</p>
-      </div>
-      <div class="product-card">
-        <img src="assets/product2.jpg" alt="Product 2" />
-        <h3>Product 2</h3>
-        <p>$149.99</p>
-      </div>
-      <div class="product-card">
-        <img src="assets/product3.jpg" alt="Product 3" />
-        <h3>Product 3</h3>
-        <p>$199.99</p>
-      </div>
-    </div>
+    }
   </section>
 
   <app-footer></app-footer>

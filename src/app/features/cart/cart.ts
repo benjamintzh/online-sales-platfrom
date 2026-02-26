@@ -1,25 +1,55 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
+import { CommonModule, CurrencyPipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { Header } from '../../shared/header/header';
 import { Footer } from '../../shared/footer/footer';
+import { Subscription } from 'rxjs';
+
 import { CartService, CartItem } from '../../services/cart-service';
 
 @Component({
     selector: 'app-cart',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterModule, Header, Footer],
+    imports: [CommonModule, RouterModule, CurrencyPipe, Header, Footer],
     templateUrl: './cart.html',
-    styleUrls: ['./cart.css'],
+    styleUrl: './cart.css',
 })
-export class Cart implements OnInit {
-    private cartService = inject(CartService);
-    items: CartItem[] = [];
+export class Cart implements OnInit, OnDestroy {
+    private readonly cartService = inject(CartService);
+
+    // ── State signals ──────────────────────────────────────────────────────────
+
+    /** Mirrors CartService.items$ as a signal so the template uses signal syntax */
+    items = signal<CartItem[]>([]);
+
+    // ── Derived / computed ─────────────────────────────────────────────────────
+
+    subtotal = computed(() =>
+        this.items().reduce((sum, i) => sum + i.price * i.quantity, 0)
+    );
+
+    itemCount = computed(() =>
+        this.items().reduce((sum, i) => sum + i.quantity, 0)
+    );
+
+    // ── Private ────────────────────────────────────────────────────────────────
+
+    private sub!: Subscription;
+
+    // ── Lifecycle ──────────────────────────────────────────────────────────────
 
     ngOnInit(): void {
-        this.cartService.items$.subscribe((items) => (this.items = items));
+        // Bridge the BehaviorSubject from CartService into a local signal
+        this.sub = this.cartService.items$.subscribe(items => {
+            this.items.set(items);
+        });
     }
+
+    ngOnDestroy(): void {
+        this.sub.unsubscribe();
+    }
+
+    // ── Cart actions ───────────────────────────────────────────────────────────
 
     increment(item: CartItem): void {
         if (item.quantity < item.stock) {
@@ -33,30 +63,18 @@ export class Cart implements OnInit {
         }
     }
 
-    updateQuantity(itemId: number, event: Event): void {
-        const input = event.target as HTMLInputElement;
-        const value = parseInt(input.value, 10);
-        const item = this.items.find(i => i.id === itemId);
-        const max = item?.stock ?? 1;
-
-        if (!isNaN(value) && value >= 1 && value <= max) {
-            this.cartService.updateQuantity(itemId, value);
-        } else {
-            const clamped = Math.min(Math.max(1, value || 1), max);
-            this.cartService.updateQuantity(itemId, clamped);
-            input.value = String(clamped);
-        }
-    }
-
-    removeItem(itemId: number): void {
-        this.cartService.removeItem(itemId);
+    removeItem(cartItemId: number): void {
+        this.cartService.removeItem(cartItemId);
     }
 
     clearCart(): void {
         this.cartService.clearCart();
     }
 
-    get subtotal(): number { return this.cartService.subtotal; }
-    get tax(): number { return this.subtotal * 0.08; }
-    get total(): number { return this.subtotal + this.tax; }
+    // ── Image fallback ─────────────────────────────────────────────────────────
+
+    onImgError(event: Event, name: string): void {
+        (event.target as HTMLImageElement).src =
+            `https://placehold.co/90x90/1a365d/ffffff?text=${encodeURIComponent(name)}`;
+    }
 }
