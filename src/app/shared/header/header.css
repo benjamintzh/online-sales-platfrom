@@ -3,6 +3,8 @@
   color: white;
   padding: 0.5rem 10rem;
   position: relative;
+  min-height: 3.5vh;
+  display: flex;
 }
 
 .navbar {

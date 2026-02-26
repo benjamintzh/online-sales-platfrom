@@ -1,7 +1,8 @@
-import { Component, OnInit, PLATFORM_ID, Inject } from '@angular/core';
+import { Component, OnInit, signal, PLATFORM_ID, Inject, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProductService } from '../../services/product-service';
 
@@ -13,23 +14,39 @@ import { ProductService } from '../../services/product-service';
   styleUrls: ['./header.css'],
 })
 export class Header implements OnInit {
-  brands: string[] = [];
+  brands = signal<string[]>([]);
+  loading = signal<boolean>(true);
+  error = signal<string | null>(null);
 
+  private readonly productService = inject(ProductService);
   private isBrowser: boolean;
 
   constructor(
     public authService: AuthService,
-    private productService: ProductService,
     @Inject(PLATFORM_ID) platformId: Object
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
   }
 
   ngOnInit(): void {
-    // getBrands() is now an Observable — subscribe to it
-    this.productService.getBrands().subscribe({
-      next: brands => (this.brands = brands),
-      error: () => (this.brands = []),
+    this.loadData();
+  }
+
+  loadData(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    forkJoin({
+      brands: this.productService.getBrands(),
+    }).subscribe({
+      next: ({ brands }) => {
+        this.brands.set(brands);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Failed to load from Database. Please try again.');
+        this.loading.set(false);
+      },
     });
   }
 

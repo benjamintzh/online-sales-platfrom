@@ -92,10 +92,7 @@
 
         @if (product.stock === 0) {
         <div class="card-badge sold-out">Out of Stock</div>
-        } @else if (product.id % 4 === 0) {
-        <div class="card-badge new">New</div>
         }
-
         <div class="card-image-wrapper">
           <img [src]="product.imageUrl || 'assets/product-img/placeholder.png'" [alt]="product.name" class="card-image"
             (error)="onImgError($event, product.name)" />
@@ -121,7 +118,7 @@
 
           <div class="card-footer">
             <div class="price-block">
-              <span class="price">{{ product.price | currency: 'USD' }}</span>
+              <span class="price">{{ product.price | currency: 'MYR ' }}</span>
               <span class="stock-info" [class.low]="product.stock < 5 && product.stock > 0">
                 {{
                 product.stock === 0

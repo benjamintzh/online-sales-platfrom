@@ -7,6 +7,7 @@ import { Header } from '../../shared/header/header';
 import { Footer } from '../../shared/footer/footer';
 
 import { ProductService, ProductApiResponse } from '../../services/product-service';
+import { CartService } from '../../services/cart-service';
 
 @Component({
   selector: 'app-products',
@@ -17,10 +18,10 @@ import { ProductService, ProductApiResponse } from '../../services/product-servi
 })
 export class Products implements OnInit {
   private readonly productService = inject(ProductService);
+  private readonly cartService = inject(CartService);
   private readonly route = inject(ActivatedRoute);
 
   // ── State signals ──────────────────────────────────────────────────────────
-
   products = signal<ProductApiResponse[]>([]);
   brands = signal<string[]>([]);
   categories = signal<string[]>([]);
@@ -33,7 +34,6 @@ export class Products implements OnInit {
   sortOption = 'default';
 
   // ── Derived / computed ─────────────────────────────────────────────────────
-
   filteredProducts = computed(() => {
     let list = this.products();
     const sb = this.selectedBrands();
@@ -43,33 +43,31 @@ export class Products implements OnInit {
     if (sc.length) list = list.filter((p) => sc.includes(p.categoryName));
 
     switch (this.sortOption) {
-      case 'price-asc':
-        return [...list].sort((a, b) => a.price - b.price);
-      case 'price-desc':
-        return [...list].sort((a, b) => b.price - a.price);
-      case 'name-asc':
-        return [...list].sort((a, b) => a.name.localeCompare(b.name));
-      default:
-        return list;
+      case 'price-asc': return [...list].sort((a, b) => a.price - b.price);
+      case 'price-desc': return [...list].sort((a, b) => b.price - a.price);
+      case 'name-asc': return [...list].sort((a, b) => a.name.localeCompare(b.name));
+      default: return list;
     }
   });
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
-
   ngOnInit(): void {
-    // Pre-select brand filter when navigating via /products/:brand route
-    this.route.params.subscribe((params) => {
-      if (params['brand']) {
-        this.selectedBrands.set([params['brand']]);
+    // ✅ Subscribe to paramMap so it fires on EVERY brand param change,
+    //    not just on first load — this fixes /products/asus → /products/dell
+    this.route.paramMap.subscribe((params) => {
+      const paramBrand = params.get('brand');
+
+      // If products are already loaded, just update the brand filter
+      if (this.products().length > 0) {
+        this.applyBrandParam(paramBrand);
+      } else {
+        // First load — fetch everything then apply brand filter
+        this.loadData(paramBrand);
       }
     });
-
-    this.loadData();
   }
 
-  // ── Data loading ───────────────────────────────────────────────────────────
-
-  loadData(): void {
+  loadData(paramBrand: string | null = null): void {
     this.loading.set(true);
     this.error.set(null);
 
@@ -81,10 +79,10 @@ export class Products implements OnInit {
         this.products.set(products);
         this.brands.set(brands);
 
-        // Derive unique categories from the product list
         const cats = [...new Set(products.map((p) => p.categoryName))];
         this.categories.set(cats);
 
+        this.applyBrandParam(paramBrand);
         this.loading.set(false);
       },
       error: () => {
@@ -94,8 +92,20 @@ export class Products implements OnInit {
     });
   }
 
-  // ── Filter helpers ─────────────────────────────────────────────────────────
+  private applyBrandParam(paramBrand: string | null): void {
+    this.selectedCategories.set([]);
 
+    if (paramBrand) {
+      const matched = this.brands().find(
+        (b) => b.toLowerCase() === paramBrand.toLowerCase()
+      );
+      this.selectedBrands.set(matched ? [matched] : []);
+    } else {
+      this.selectedBrands.set([]);
+    }
+  }
+
+  // ── Filter helpers ─────────────────────────────────────────────────────────
   toggleBrand(brand: string): void {
     const current = this.selectedBrands();
     this.selectedBrands.set(
@@ -120,15 +130,11 @@ export class Products implements OnInit {
   }
 
   // ── Sort ───────────────────────────────────────────────────────────────────
-
-  /** Called by (ngModelChange) on the sort <select>; re-evaluates filteredProducts(). */
   onSortChange(): void {
-    // Force computed signal to re-evaluate by refreshing the products signal
     this.products.set([...this.products()]);
   }
 
   // ── Quantity helpers ───────────────────────────────────────────────────────
-
   getQty(id: number): number {
     return this.quantities()[id] ?? 1;
   }
@@ -140,10 +146,9 @@ export class Products implements OnInit {
   }
 
   // ── Cart ───────────────────────────────────────────────────────────────────
-
   addToCart(product: ProductApiResponse): void {
     const qty = this.getQty(product.id);
-    // TODO: wire up to a CartService
+    this.cartService.addItem(product.id, qty);
     console.log('Add to cart:', { product, qty });
 
     this.cartAdded.set({ ...this.cartAdded(), [product.id]: true });
@@ -153,7 +158,6 @@ export class Products implements OnInit {
   }
 
   // ── Image fallback ─────────────────────────────────────────────────────────
-
   onImgError(event: Event, name: string): void {
     (event.target as HTMLImageElement).src =
       `https://placehold.co/300x200/1a365d/ffffff?text=${encodeURIComponent(name)}`;
