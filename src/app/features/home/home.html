@@ -23,8 +23,8 @@
     </div>
 
     <div class="brand-controls" *ngIf="brands().length > 4">
-      <button (click)="prevBrand()" [disabled]="startIndex === 0">&#8249;</button>
-      <button (click)="nextBrand()" [disabled]="startIndex + 4 >= brands().length">&#8250;</button>
+      <button (click)="prevBrand()">&#8249;</button>
+      <button (click)="nextBrand()">&#8250;</button>
     </div>
     }
   </section>

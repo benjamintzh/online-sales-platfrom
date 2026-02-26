@@ -52,23 +52,27 @@ export class Home implements OnInit {
   }
 
   updateVisibleBrands(): void {
-    this.visibleBrands.set(
-      this.brands().slice(this.startIndex, this.startIndex + 4)
+    const total = this.brands().length;
+    const all = this.brands();
+    const visibleCount = (this.brands().length > 4 ? 3 : this.brands().length);
+
+    const visible = Array.from(
+      { length: visibleCount },
+      (_, i) => all[(this.startIndex + i) % total]
     );
+    this.visibleBrands.set(visible);
   }
 
   nextBrand(): void {
-    if (this.startIndex + 4 < this.brands().length) {
-      this.startIndex++;
-      this.updateVisibleBrands();
-    }
+    const total = this.brands().length;
+    this.startIndex = (this.startIndex + 1) % total;
+    this.updateVisibleBrands();
   }
 
   prevBrand(): void {
-    if (this.startIndex > 0) {
-      this.startIndex--;
-      this.updateVisibleBrands();
-    }
+    const total = this.brands().length;
+    this.startIndex = (this.startIndex - 1 + total) % total;
+    this.updateVisibleBrands();
   }
 
   goToBrand(brand: string): void {
