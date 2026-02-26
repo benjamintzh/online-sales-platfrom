@@ -1,85 +1,107 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { CommonModule, CurrencyPipe, UpperCasePipe } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { ProductService, Product } from '../../services/product-service';
-import { CartService } from '../../services/cart-service';
 import { Header } from '../../shared/header/header';
 import { Footer } from '../../shared/footer/footer';
+import { ProductService, ProductApiResponse } from '../../services/product-service';
+
 
 @Component({
   selector: 'app-view-product',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, Header, Footer],
+  imports: [CommonModule, RouterModule, CurrencyPipe, UpperCasePipe, Header, Footer],
   templateUrl: './view-product.html',
-  styleUrls: ['./view-product.css'],
+  styleUrl: './view-product.css',
 })
 export class ViewProduct implements OnInit {
-  private cartService = inject(CartService);
+  private readonly productService = inject(ProductService);
+  private readonly route = inject(ActivatedRoute);
 
-  product: Product | null = null;
-  quantity = 1;
-  added = false;
-  isLoading = false;
+  // ── State signals ──────────────────────────────────────────────────────────
 
-  constructor(
-    private route: ActivatedRoute,
-    private productService: ProductService
-  ) {}
+  product = signal<ProductApiResponse | null>(null);
+  loading = signal<boolean>(true);
+  error = signal<string | null>(null);
+  qty = signal<number>(1);
+  cartAdded = signal<boolean>(false);
+
+  // ── Derived ────────────────────────────────────────────────────────────────
+
+  /**
+   * Stock level as a percentage (capped at 100) for the progress bar.
+   * Assumes max stock of 100 for display purposes.
+   */
+  stockPercent = computed(() => {
+    const p = this.product();
+    if (!p) return 0;
+    return Math.min(100, Math.round((p.stock / 100) * 100));
+  });
+
+  // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe(params => {
-      const id = Number(params.get('id'));
-      this.quantity = 1;
-      this.added = false;
-      this.isLoading = true;
-
-      this.productService.getProductById(id).subscribe({
-        next: product => {
-          this.product = product;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.product = null;
-          this.isLoading = false;
-        },
-      });
+    this.route.params.subscribe((params) => {
+      const id = Number(params['id']);
+      if (!isNaN(id)) {
+        this.loadProduct(id);
+      } else {
+        this.error.set('Invalid product ID.');
+        this.loading.set(false);
+      }
     });
   }
 
-  increment(): void {
-    if (!this.product) return;
-    if (this.quantity < this.product.stock) this.quantity++;
+  // ── Data loading ───────────────────────────────────────────────────────────
+
+  loadProduct(id?: number): void {
+    const productId = id ?? Number(this.route.snapshot.params['id']);
+    this.loading.set(true);
+    this.error.set(null);
+    this.qty.set(1);
+    this.cartAdded.set(false);
+
+    this.productService.getProductById(productId).subscribe({
+      next: (product) => {
+        this.product.set(product);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Could not load product details. Please try again.');
+        this.loading.set(false);
+      },
+    });
   }
 
-  decrement(): void {
-    if (this.quantity > 1) this.quantity--;
-  }
+  // ── Quantity ───────────────────────────────────────────────────────────────
 
-  setQuantity(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const value = parseInt(input.value, 10);
-    const max = this.product?.stock ?? 1;
-    if (!isNaN(value) && value >= 1 && value <= max) {
-      this.quantity = value;
-    } else {
-      this.quantity = Math.min(Math.max(1, value || 1), max);
-      input.value = String(this.quantity);
+  changeQty(delta: number): void {
+    const p = this.product();
+    if (!p) return;
+    const next = this.qty() + delta;
+    if (next >= 1 && next <= p.stock) {
+      this.qty.set(next);
     }
   }
 
-  get stockStatus(): string {
-    if (!this.product) return '';
-    if (this.product.stock === 0) return 'out';
-    if (this.product.stock <= 10) return 'low';
-    return 'in';
-  }
+  // ── Cart ───────────────────────────────────────────────────────────────────
 
   addToCart(): void {
-    if (!this.product) return;
-    this.cartService.addItem(this.product, this.quantity);
-    alert(`${this.product.name} x${this.quantity} has been added to Cart`);
-    this.added = true;
-    setTimeout(() => (this.added = false), 1500);
+    const p = this.product();
+    if (!p || p.stock === 0) return;
+
+    // TODO: wire up to a CartService
+    console.log('Add to cart:', { product: p, qty: this.qty() });
+
+    this.cartAdded.set(true);
+    setTimeout(() => this.cartAdded.set(false), 2500);
+  }
+
+  // ── Image fallback ─────────────────────────────────────────────────────────
+
+  onImgError(event: Event): void {
+    const p = this.product();
+    (event.target as HTMLImageElement).src = p
+      ? `https://placehold.co/600x440/1a365d/ffffff?text=${encodeURIComponent(p.name)}`
+      : 'https://placehold.co/600x440/1a365d/ffffff?text=Product';
   }
 }

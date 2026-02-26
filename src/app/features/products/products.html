@@ -1,64 +1,161 @@
-<div class="products-page">
-  <app-header></app-header>
+<app-header />
+<div class="page-wrapper">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-icon">⚙</span>
+      <h2>Filters</h2>
+    </div>
 
-  <div class="content">
-    <!-- Sidebar Filters -->
-    <aside class="filters">
-      <h3>Filter by Brand</h3>
-      <div *ngFor="let brand of brands">
-        <label>
-          <input
-            type="checkbox"
-            (change)="toggleBrand(brand)"
-            [checked]="selectedBrands.has(brand)"
-          />
+    <div class="filter-group">
+      <h3 class="filter-label">Brand</h3>
+      <div class="filter-options">
+        @for (brand of brands(); track brand) {
+        <label class="filter-item" [class.active]="selectedBrands().includes(brand)">
+          <input type="checkbox" [checked]="selectedBrands().includes(brand)" (change)="toggleBrand(brand)" />
+          <span class="checkmark"></span>
           {{ brand }}
         </label>
+        }
       </div>
+    </div>
 
-      <h3>Filter by Product Type</h3>
-      <div *ngFor="let type of types">
-        <label>
-          <input type="checkbox" (change)="toggleType(type)" [checked]="selectedTypes.has(type)" />
-          {{ type }}
+    <div class="filter-divider"></div>
+
+    <div class="filter-group">
+      <h3 class="filter-label">Category</h3>
+      <div class="filter-options">
+        @for (cat of categories(); track cat) {
+        <label class="filter-item" [class.active]="selectedCategories().includes(cat)">
+          <input type="checkbox" [checked]="selectedCategories().includes(cat)" (change)="toggleCategory(cat)" />
+          <span class="checkmark"></span>
+          {{ cat }}
         </label>
+        }
       </div>
+    </div>
 
-      <button (click)="resetFilters()">Reset Filters</button>
-    </aside>
+    <div class="filter-divider"></div>
+
+    <button class="reset-btn" (click)="resetFilters()">
+      <span>↺</span> Reset Filters
+    </button>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="content-header">
+      <div>
+        <h1 class="page-title">Our Products</h1>
+        <p class="product-count">{{ filteredProducts().length }} items found</p>
+      </div>
+      <div class="sort-wrapper">
+        <label>Sort by</label>
+        <select [(ngModel)]="sortOption" (ngModelChange)="onSortChange()" class="sort-select">
+          <option value="default">Featured</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+          <option value="name-asc">Name: A–Z</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Loading Skeleton -->
+    @if (loading()) {
+    <div class="loading-grid">
+      @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+      <div class="skeleton-card">
+        <div class="skeleton-img"></div>
+        <div class="skeleton-line short"></div>
+        <div class="skeleton-line long"></div>
+        <div class="skeleton-line short"></div>
+      </div>
+      }
+    </div>
+    }
+
+    <!-- Error State -->
+    @else if (error()) {
+    <div class="error-state">
+      <span class="error-icon">⚠</span>
+      <h3>Something went wrong</h3>
+      <p>{{ error() }}</p>
+      <button class="retry-btn" (click)="loadData()">Try Again</button>
+    </div>
+    }
 
     <!-- Product Grid -->
-    <section class="product-grid">
-      <div class="product-card" *ngFor="let product of filteredProducts">
-        <img [src]="product.image" [alt]="product.name" />
-        <h3>{{ product.name }}</h3>
-        <p>{{ product.brand }} - {{ product.type }}</p>
-        <p>${{ product.price }}</p>
-        <div class="card-actions">
-          <button (click)="viewProduct(product)">View Product</button>
-          <div class="cart-controls">
-            <div class="quantity-selector">
-              <button (click)="decrement(product.id)">-</button>
-              <input
-                type="number"
-                [value]="getQuantity(product.id)"
-                (change)="setQuantity(product.id, $event)"
-                min="1"
-              />
-              <button (click)="increment(product.id)">+</button>
-            </div>
-            <button
-              class="add-to-cart-btn"
-              (click)="addToCart(product)"
-              [class.added]="isAdded(product.id)"
-            >
-              {{ isAdded(product.id) ? '✓ Added!' : 'Add to Cart' }}
+    @else {
+    <div class="product-grid">
+      @for (product of filteredProducts(); track product.id) {
+      <div class="product-card" [class.out-of-stock]="product.stock === 0">
+
+        @if (product.stock === 0) {
+        <div class="card-badge sold-out">Out of Stock</div>
+        } @else if (product.id % 4 === 0) {
+        <div class="card-badge new">New</div>
+        }
+
+        <div class="card-image-wrapper">
+          <img [src]="product.imageUrl || 'https://placehold.co/300x220/1a1a2e/ffffff?text=' + product.name"
+            [alt]="product.name" class="card-image" (error)="onImgError($event, product.name)" />
+          <div class="image-overlay">
+            <button class="quick-view-btn" [routerLink]="['/products', product.brand, product.id]">
+              Quick View
             </button>
           </div>
         </div>
-      </div>
-    </section>
-  </div>
 
-  <app-footer></app-footer>
+        <div class="card-body">
+          <div class="card-meta">
+            <span class="brand-tag">{{ product.brand }}</span>
+            <span class="category-tag">{{ product.categoryName }}</span>
+          </div>
+
+          <h3 class="card-title">{{ product.name }}</h3>
+
+          @if (product.description) {
+          <p class="card-desc">{{ product.description | slice: 0 : 80 }}...</p>
+          }
+
+          <div class="card-footer">
+            <div class="price-block">
+              <span class="price">{{ product.price | currency: 'USD' }}</span>
+              <span class="stock-info" [class.low]="product.stock < 5 && product.stock > 0">
+                {{
+                product.stock === 0
+                ? 'Sold Out'
+                : product.stock < 5 ? product.stock + ' left' : 'In Stock' }} </span>
+            </div>
+
+            <div class="card-actions">
+              <div class="qty-control">
+                <button class="qty-btn" (click)="changeQty(product.id, -1)">−</button>
+                <span class="qty-display">{{ getQty(product.id) }}</span>
+                <button class="qty-btn" (click)="changeQty(product.id, 1)">+</button>
+              </div>
+              <button class="add-btn" [class.added]="cartAdded()[product.id]" [disabled]="product.stock === 0"
+                (click)="addToCart(product)">
+                {{ cartAdded()[product.id] ? '✓ Added' : 'Add to Cart' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      }
+    </div>
+
+    <!-- Empty State -->
+    @if (filteredProducts().length === 0) {
+    <div class="empty-state">
+      <div class="empty-icon">🔍</div>
+      <h3>No products match your filters</h3>
+      <p>Try adjusting your filter criteria</p>
+      <button class="reset-btn" (click)="resetFilters()">Clear All Filters</button>
+    </div>
+    }
+    }
+  </main>
 </div>
+
+<app-footer />

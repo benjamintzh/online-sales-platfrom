@@ -1,132 +1,161 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { CommonModule, CurrencyPipe, SlicePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { Header } from '../../shared/header/header';
 import { Footer } from '../../shared/footer/footer';
-import { ProductService, Product } from '../../services/product-service';
-import { CartService } from '../../services/cart-service';
-import { combineLatest } from 'rxjs';
+
+import { ProductService, ProductApiResponse } from '../../services/product-service';
 
 @Component({
   selector: 'app-products',
   standalone: true,
-  imports: [CommonModule, FormsModule, Header, Footer],
+  imports: [CommonModule, FormsModule, RouterModule, CurrencyPipe, SlicePipe, Header, Footer],
   templateUrl: './products.html',
-  styleUrls: ['./products.css'],
+  styleUrl: './products.css',
 })
 export class Products implements OnInit {
-  private cartService = inject(CartService);
+  private readonly productService = inject(ProductService);
+  private readonly route = inject(ActivatedRoute);
 
-  products: Product[] = [];
-  filteredProducts: Product[] = [];
-  brands: string[] = [];
-  types: string[] = [];
-  selectedBrands: Set<string> = new Set();
-  selectedTypes: Set<string> = new Set();
-  quantities: Map<number, number> = new Map();
-  addedToCart: Set<number> = new Set();
-  isLoading = false;
+  // ── State signals ──────────────────────────────────────────────────────────
 
-  constructor(
-    private productService: ProductService,
-    private route: ActivatedRoute,
-    private router: Router,
-  ) { }
+  products = signal<ProductApiResponse[]>([]);
+  brands = signal<string[]>([]);
+  categories = signal<string[]>([]);
+  selectedBrands = signal<string[]>([]);
+  selectedCategories = signal<string[]>([]);
+  loading = signal<boolean>(true);
+  error = signal<string | null>(null);
+  quantities = signal<Record<number, number>>({});
+  cartAdded = signal<Record<number, boolean>>({});
+  sortOption = 'default';
+
+  // ── Derived / computed ─────────────────────────────────────────────────────
+
+  filteredProducts = computed(() => {
+    let list = this.products();
+    const sb = this.selectedBrands();
+    const sc = this.selectedCategories();
+
+    if (sb.length) list = list.filter((p) => sb.includes(p.brand));
+    if (sc.length) list = list.filter((p) => sc.includes(p.categoryName));
+
+    switch (this.sortOption) {
+      case 'price-asc':
+        return [...list].sort((a, b) => a.price - b.price);
+      case 'price-desc':
+        return [...list].sort((a, b) => b.price - a.price);
+      case 'name-asc':
+        return [...list].sort((a, b) => a.name.localeCompare(b.name));
+      default:
+        return list;
+    }
+  });
+
+  // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   ngOnInit(): void {
-    this.isLoading = true;
-
-    this.productService.getBrands().subscribe({
-      next: brands => (this.brands = brands),
+    // Pre-select brand filter when navigating via /products/:brand route
+    this.route.params.subscribe((params) => {
+      if (params['brand']) {
+        this.selectedBrands.set([params['brand']]);
+      }
     });
 
-    combineLatest([
-      this.productService.getProducts(),
-      this.route.paramMap
-    ]).subscribe({
-      next: ([products, params]) => {
-        this.products = products;
-        this.types = [...new Set(products.map(p => p.type))];
-        this.isLoading = false;
+    this.loadData();
+  }
 
-        const brand = params.get('brand');
-        this.selectedBrands.clear();
-        if (brand) {
-          this.selectedBrands.add(this.capitalize(brand));
-        }
-        this.applyFilters();
+  // ── Data loading ───────────────────────────────────────────────────────────
+
+  loadData(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    forkJoin({
+      products: this.productService.getProducts(),
+      brands: this.productService.getBrands(),
+    }).subscribe({
+      next: ({ products, brands }) => {
+        this.products.set(products);
+        this.brands.set(brands);
+
+        // Derive unique categories from the product list
+        const cats = [...new Set(products.map((p) => p.categoryName))];
+        this.categories.set(cats);
+
+        this.loading.set(false);
       },
-      error: () => (this.isLoading = false),
+      error: () => {
+        this.error.set('Failed to load products. Please try again.');
+        this.loading.set(false);
+      },
     });
   }
 
-  setQuantity(productId: number, event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const value = parseInt(input.value, 10);
-    this.quantities.set(productId, !isNaN(value) && value >= 1 ? value : 1);
-    if (isNaN(value) || value < 1) input.value = '1';
-  }
-
-  getQuantity(productId: number): number {
-    return this.quantities.get(productId) ?? 1;
-  }
-
-  increment(productId: number): void {
-    this.quantities.set(productId, this.getQuantity(productId) + 1);
-  }
-
-  decrement(productId: number): void {
-    const current = this.getQuantity(productId);
-    if (current > 1) this.quantities.set(productId, current - 1);
-  }
-
-  addToCart(product: Product): void {
-    const quantity = this.getQuantity(product.id);
-    this.cartService.addItem(product, quantity);
-    alert(`${product.name} x${quantity} has been added to Cart`);
-    this.addedToCart.add(product.id);
-    this.quantities.delete(product.id);
-    setTimeout(() => this.addedToCart.delete(product.id), 1500);
-  }
-
-  isAdded(productId: number): boolean {
-    return this.addedToCart.has(productId);
-  }
+  // ── Filter helpers ─────────────────────────────────────────────────────────
 
   toggleBrand(brand: string): void {
-    this.selectedBrands.has(brand)
-      ? this.selectedBrands.delete(brand)
-      : this.selectedBrands.add(brand);
-    this.applyFilters();
+    const current = this.selectedBrands();
+    this.selectedBrands.set(
+      current.includes(brand)
+        ? current.filter((b) => b !== brand)
+        : [...current, brand]
+    );
   }
 
-  toggleType(type: string): void {
-    this.selectedTypes.has(type)
-      ? this.selectedTypes.delete(type)
-      : this.selectedTypes.add(type);
-    this.applyFilters();
-  }
-
-  applyFilters(): void {
-    this.filteredProducts = this.products.filter(p => {
-      const brandMatch = this.selectedBrands.size === 0 || this.selectedBrands.has(p.brand);
-      const typeMatch = this.selectedTypes.size === 0 || this.selectedTypes.has(p.type);
-      return brandMatch && typeMatch;
-    });
+  toggleCategory(cat: string): void {
+    const current = this.selectedCategories();
+    this.selectedCategories.set(
+      current.includes(cat)
+        ? current.filter((c) => c !== cat)
+        : [...current, cat]
+    );
   }
 
   resetFilters(): void {
-    this.selectedBrands.clear();
-    this.selectedTypes.clear();
-    this.filteredProducts = this.products;
+    this.selectedBrands.set([]);
+    this.selectedCategories.set([]);
   }
 
-  viewProduct(product: Product): void {
-    this.router.navigate(['/products', product.brand.toLowerCase(), product.id]);
+  // ── Sort ───────────────────────────────────────────────────────────────────
+
+  /** Called by (ngModelChange) on the sort <select>; re-evaluates filteredProducts(). */
+  onSortChange(): void {
+    // Force computed signal to re-evaluate by refreshing the products signal
+    this.products.set([...this.products()]);
   }
 
-  private capitalize(str: string): string {
-    return str.charAt(0).toUpperCase() + str.slice(1);
+  // ── Quantity helpers ───────────────────────────────────────────────────────
+
+  getQty(id: number): number {
+    return this.quantities()[id] ?? 1;
+  }
+
+  changeQty(id: number, delta: number): void {
+    const current = this.quantities();
+    const next = Math.max(1, (current[id] ?? 1) + delta);
+    this.quantities.set({ ...current, [id]: next });
+  }
+
+  // ── Cart ───────────────────────────────────────────────────────────────────
+
+  addToCart(product: ProductApiResponse): void {
+    const qty = this.getQty(product.id);
+    // TODO: wire up to a CartService
+    console.log('Add to cart:', { product, qty });
+
+    this.cartAdded.set({ ...this.cartAdded(), [product.id]: true });
+    setTimeout(() => {
+      this.cartAdded.set({ ...this.cartAdded(), [product.id]: false });
+    }, 2000);
+  }
+
+  // ── Image fallback ─────────────────────────────────────────────────────────
+
+  onImgError(event: Event, name: string): void {
+    (event.target as HTMLImageElement).src =
+      `https://placehold.co/300x200/1a365d/ffffff?text=${encodeURIComponent(name)}`;
   }
 }

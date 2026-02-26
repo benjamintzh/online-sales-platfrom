@@ -1,99 +1,147 @@
 <app-header />
+<div class="detail-page">
 
-<main class="view-product-page">
+  <!-- Breadcrumb -->
+  @if (product()) {
+  <nav class="breadcrumb">
+    <a routerLink="/products" class="breadcrumb-link">Products</a>
+    <span class="breadcrumb-sep">›</span>
+    <a [routerLink]="['/products', product()!.brand]" class="breadcrumb-link">{{ product()!.brand }}</a>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-current">{{ product()!.name }}</span>
+  </nav>
+  }
 
-  <ng-container *ngIf="product; else notFound">
+  <!-- Loading Skeleton -->
+  @if (loading()) {
+  <div class="detail-layout">
+    <div class="skeleton-image-panel"></div>
+    <div class="skeleton-info-panel">
+      <div class="skeleton-line w-30"></div>
+      <div class="skeleton-line w-70"></div>
+      <div class="skeleton-line w-40"></div>
+      <div class="skeleton-line w-90"></div>
+      <div class="skeleton-line w-60"></div>
+      <div class="skeleton-line w-80"></div>
+    </div>
+  </div>
+  }
 
-    <!-- Breadcrumb -->
-    <nav class="breadcrumb">
-      <a routerLink="/products">Products</a>
-      <span class="crumb-sep">›</span>
-      <a [routerLink]="['/products', product.brand.toLowerCase()]">{{ product.brand }}</a>
-      <span class="crumb-sep">›</span>
-      <span>{{ product.name }}</span>
-    </nav>
+  <!-- Error State -->
+  @else if (error()) {
+  <div class="state-card error-state">
+    <span class="state-icon">⚠</span>
+    <h3>Product not found</h3>
+    <p>{{ error() }}</p>
+    <button class="btn-primary" (click)="loadProduct()">Try Again</button>
+    <a routerLink="/products" class="btn-secondary">Back to Products</a>
+  </div>
+  }
 
-    <div class="details-layout">
+  <!-- Product Detail -->
+  @else if (product()) {
+  <div class="detail-layout">
 
-      <!-- Left: Image -->
-      <div class="image-section">
-        <div class="image-wrapper">
-          <img [src]="product.image" [alt]="product.name" />
+    <!-- Left: Image Panel -->
+    <div class="image-panel">
+      <div class="image-wrapper">
+        <img [src]="product()!.imageUrl || 'https://placehold.co/600x440/1a365d/ffffff?text=' + product()!.name"
+          [alt]="product()!.name" class="product-image" (error)="onImgError($event)" />
+        @if (product()!.stock === 0) {
+        <div class="sold-out-overlay">
+          <span>Sold Out</span>
         </div>
-      </div>
-
-      <!-- Right: Info -->
-      <div class="info-section">
-
-        <div class="product-meta">
-          <span class="product-brand">{{ product.brand }}</span>
-          <span class="product-type-badge">{{ product.type }}</span>
-        </div>
-
-        <h1 class="product-title">{{ product.name }}</h1>
-        <p class="product-price">RM {{ product.price.toFixed(2) }}</p>
-
-        <div class="divider"></div>
-
-        <div class="info-rows">
-          <div class="info-row">
-            <span class="info-label">Brand</span>
-            <span class="info-value">{{ product.brand }}</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Category</span>
-            <span class="info-value">{{ product.type }}</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Availability</span>
-            <span class="info-value" [class.in-stock]="stockStatus === 'in'" [class.low-stock]="stockStatus === 'low'"
-              [class.out-of-stock]="stockStatus === 'out'">
-              <ng-container *ngIf="stockStatus === 'in'">✓ In Stock</ng-container>
-              <ng-container *ngIf="stockStatus === 'low'">⚠ Low Stock</ng-container>
-              <ng-container *ngIf="stockStatus === 'out'">✕ Out of Stock</ng-container>
-            </span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Qty Left</span>
-            <span class="info-value">
-              <span class="stock-bar-wrapper">
-                <span class="stock-bar">
-                  <span class="stock-bar-fill" [class.fill-low]="stockStatus === 'low'"
-                    [class.fill-out]="stockStatus === 'out'" [style.width.%]="(product.stock / 50) * 100"></span>
-                </span>
-                <span class="stock-number">{{ product.stock }} remaining</span>
-              </span>
-            </span>
-          </div>
-        </div>
-
-        <!-- disable add to cart when out of stock -->
-        <div class="cart-controls">
-          <div class="quantity-selector">
-            <button (click)="decrement()" [disabled]="quantity <= 1">−</button>
-            <input type="number" [value]="quantity" (change)="setQuantity($event)" [max]="product.stock" min="1" />
-            <button (click)="increment()" [disabled]="quantity >= product.stock">+</button>
-          </div>
-
-          <button class="add-to-cart-btn" [class.added]="added" [disabled]="product.stock === 0" (click)="addToCart()">
-            <ng-container *ngIf="product.stock === 0">Out of Stock</ng-container>
-            <ng-container *ngIf="product.stock > 0">
-              Add to Cart
-            </ng-container>
-          </button>
-        </div>
+        }
       </div>
     </div>
 
-  </ng-container>
+    <!-- Right: Info Panel -->
+    <div class="info-panel">
 
-  <ng-template #notFound>
-    <div class="not-found">
-      <p>Product not found.</p>
-      <a routerLink="/products" class="back-link">← Back to Products</a>
+      <!-- Brand + Category -->
+      <div class="tags-row">
+        <span class="brand-label">{{ product()!.brand | uppercase }}</span>
+        <span class="category-pill">{{ product()!.categoryName }}</span>
+      </div>
+
+      <!-- Name -->
+      <h1 class="product-name">{{ product()!.name }}</h1>
+
+      <!-- Price -->
+      <div class="price-row">
+        <span class="price">{{ product()!.price | currency:'USD' }}</span>
+      </div>
+
+      <!-- Divider -->
+      <div class="divider"></div>
+
+      <!-- Specs Table -->
+      <dl class="specs-table">
+        <div class="spec-row">
+          <dt>Brand</dt>
+          <dd>{{ product()!.brand }}</dd>
+        </div>
+        <div class="spec-row">
+          <dt>Category</dt>
+          <dd>{{ product()!.categoryName }}</dd>
+        </div>
+        <div class="spec-row">
+          <dt>Availability</dt>
+          <dd>
+            @if (product()!.stock > 0) {
+            <span class="availability in-stock">✓ In Stock</span>
+            } @else {
+            <span class="availability out-of-stock">✗ Out of Stock</span>
+            }
+          </dd>
+        </div>
+        <div class="spec-row">
+          <dt>Qty Left</dt>
+          <dd class="stock-track">
+            <div class="stock-bar-wrapper">
+              <div class="stock-bar-fill" [style.width.%]="stockPercent()" [class.low]="product()!.stock < 10"></div>
+            </div>
+            <span class="stock-label">{{ product()!.stock }} remaining</span>
+          </dd>
+        </div>
+        @if (product()!.description) {
+        <div class="spec-row description-row">
+          <dt>Description</dt>
+          <dd class="desc-text">{{ product()!.description }}</dd>
+        </div>
+        }
+      </dl>
+
+      <!-- Divider -->
+      <div class="divider"></div>
+
+      <!-- Actions -->
+      <div class="actions-row">
+        <div class="qty-control">
+          <button class="qty-btn" (click)="changeQty(-1)" [disabled]="qty() <= 1">−</button>
+          <span class="qty-display">{{ qty() }}</span>
+          <button class="qty-btn" (click)="changeQty(1)" [disabled]="qty() >= product()!.stock">+</button>
+        </div>
+
+        <button class="btn-add-cart" [class.added]="cartAdded()" [disabled]="product()!.stock === 0"
+          (click)="addToCart()">
+          @if (cartAdded()) {
+          ✓ Added to Cart
+          } @else {
+          Add to Cart
+          }
+        </button>
+      </div>
+
+      <!-- Back link -->
+      <a [routerLink]="['/products', product()!.brand]" class="back-link">
+        ← Back to {{ product()!.brand }} products
+      </a>
+
     </div>
-  </ng-template>
+  </div>
+  }
 
-</main>
+</div>
 
 <app-footer />
