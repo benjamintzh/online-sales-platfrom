@@ -13,6 +13,7 @@ import { CartService, CartItem } from '../../services/cart-service';
   styleUrls: ['./order.css'],
 })
 export class Order implements OnInit {
+  paymentType = '';
   orderId = '';
   orderDate = new Date().toLocaleDateString('en-MY', {
     year: 'numeric', month: 'long', day: 'numeric'
@@ -57,6 +58,10 @@ export class Order implements OnInit {
       this.deliveryMode = mode;
     }
 
+    const paymentType = sessionStorage.getItem('paymentType');
+    this.paymentType = paymentType ? paymentType : '';
+
+
     const orderId = sessionStorage.getItem('orderId');
     this.orderId = orderId ? `ORD-${orderId}` : '';
 
@@ -73,6 +78,7 @@ export class Order implements OnInit {
     sessionStorage.removeItem('shippingInfo');
     sessionStorage.removeItem('deliveryMode');
     sessionStorage.removeItem('orderId');
+    this.cartService.clearCart();
   }
 
   get subtotal(): number {

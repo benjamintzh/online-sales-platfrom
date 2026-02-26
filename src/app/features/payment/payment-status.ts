@@ -33,6 +33,6 @@ export class PaymentStatus implements OnInit {
                 }
             }, 1000);
 
-        }, 5000);
+        }, 3000);
     }
 }

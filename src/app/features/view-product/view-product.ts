@@ -4,6 +4,8 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { Header } from '../../shared/header/header';
 import { Footer } from '../../shared/footer/footer';
 import { ProductService, ProductApiResponse } from '../../services/product-service';
+import { CartService } from '../../services/cart-service';
+
 
 
 @Component({
@@ -15,6 +17,7 @@ import { ProductService, ProductApiResponse } from '../../services/product-servi
 })
 export class ViewProduct implements OnInit {
   private readonly productService = inject(ProductService);
+  private readonly cartService = inject(CartService);
   private readonly route = inject(ActivatedRoute);
 
   // ── State signals ──────────────────────────────────────────────────────────
@@ -89,7 +92,7 @@ export class ViewProduct implements OnInit {
     const p = this.product();
     if (!p || p.stock === 0) return;
 
-    // TODO: wire up to a CartService
+    this.cartService.addItem(p.id, this.qty());
     console.log('Add to cart:', { product: p, qty: this.qty() });
 
     this.cartAdded.set(true);

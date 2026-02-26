@@ -24,41 +24,50 @@
                         <span class="card-icon">📦</span> Shipping Information
                     </h2>
                     <div class="info-grid">
-                        <div class="info-row">
-                            <span class="info-label">Name</span>
-                            <span class="info-value">{{ shippingInfo.fullName }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Phone</span>
-                            <span class="info-value">{{ shippingInfo.phone }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Email</span>
-                            <span class="info-value">{{ shippingInfo.email }}</span>
-                        </div>
+                        @if (deliveryMode === 'deliver'){
                         <div class="info-row">
                             <span class="info-label">Address</span>
                             <span class="info-value">
-                                {{ shippingInfo.address1 }}
-                                <ng-container *ngIf="shippingInfo.address2">
-                                    , {{ shippingInfo.address2 }}
+                                <ng-container *ngIf="deliveryMode === 'deliver'; else notRequired">
+                                    {{ shippingInfo.address1 }}
+                                    <ng-container *ngIf="shippingInfo.address2">
+                                        , {{ shippingInfo.address2 }}
+                                    </ng-container>
                                 </ng-container>
+                                <ng-template #notRequired>Not Required</ng-template>
                             </span>
                         </div>
+
                         <div class="info-row">
                             <span class="info-label">City</span>
-                            <span class="info-value">{{ shippingInfo.city }}, {{ shippingInfo.postalCode }}</span>
+                            <span class="info-value">
+                                {{ deliveryMode === 'deliver' ? shippingInfo.city + ', ' + shippingInfo.postalCode :
+                                'Not Required' }}
+                            </span>
                         </div>
+
                         <div class="info-row">
                             <span class="info-label">State</span>
-                            <span class="info-value">{{ shippingInfo.state }}, {{ shippingInfo.country }}</span>
+                            <span class="info-value">
+                                {{ shippingInfo.state + ', ' + shippingInfo.country }}
+                            </span>
                         </div>
+                        }
+
                         <div class="info-row">
                             <span class="info-label">Method</span>
                             <span class="info-value delivery-badge">
                                 {{ deliveryMode === 'deliver' ? '🚚 Item Delivering' : '🏪 Self-Pickup' }}
                             </span>
                         </div>
+
+                        <div class="info-row">
+                            <span class="info-label">Payment Type</span>
+                            <span class="info-value delivery-badge">
+                                {{ paymentType }}
+                            </span>
+                        </div>
+
                     </div>
                 </section>
 

@@ -34,9 +34,6 @@ export class Checkout {
   errorMessage = '';
 
   form = {
-    fullName: '',
-    phone: '',
-    email: '',
     address1: '',
     address2: '',
     postalCode: '',
@@ -46,7 +43,6 @@ export class Checkout {
   };
 
   readonly numberPattern = '^[0-9]*$';
-  readonly emailPattern = '^[\\w.-]+@[\\w.-]+\\.[a-zA-Z]{2,}$';
 
   isInvalid(field: keyof typeof this.form): boolean {
     if (!this.submitted) return false;
@@ -55,26 +51,17 @@ export class Checkout {
     const value = this.form[field].trim();
     if (!value) return true;
 
-    if (field === 'phone' || field === 'postalCode') {
-      return !new RegExp(this.numberPattern).test(value);
-    }
-    if (field === 'email') {
-      return !new RegExp(this.emailPattern).test(value);
-    }
     return false;
   }
 
   get formValid(): boolean {
     const f = this.form;
     return !!(
-      f.fullName.trim() &&
       f.address1.trim() &&
       f.city.trim() &&
       f.state.trim() &&
       f.country.trim() &&
-      new RegExp(this.numberPattern).test(f.phone.trim()) && f.phone.trim() &&
-      new RegExp(this.numberPattern).test(f.postalCode.trim()) && f.postalCode.trim() &&
-      new RegExp(this.emailPattern).test(f.email.trim())
+      new RegExp(this.numberPattern).test(f.postalCode.trim()) && f.postalCode.trim()
     );
   }
 
@@ -89,7 +76,7 @@ export class Checkout {
 
   proceedToPayment(): void {
     this.submitted = true;
-    if (!this.formValid) return;
+    if (!this.formValid && this.deliveryMode == 'deliver') return;
 
     this.isLoading = true;
     this.errorMessage = '';

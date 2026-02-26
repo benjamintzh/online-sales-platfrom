@@ -74,7 +74,11 @@ export class Payment {
 
     continue(): void {
         this.submitted = true;
-        if (!this.selectedMethod) return;
+        const selectedPayment = this.paymentMethods.find(
+            method => method.id === this.selectedMethod
+        );
+        if (!selectedPayment) return;
+        sessionStorage.setItem('paymentType', selectedPayment.label);
         this.router.navigate(['/payment/status']);
     }
 }
