@@ -29,7 +29,7 @@
             <span class="item-type">{{ item.type }}</span>
           </div>
           <h3 class="item-name">{{ item.name }}</h3>
-          <span class="item-unit-price">{{ item.price | currency:'USD' }} each</span>
+          <span class="item-unit-price">{{ item.price | currency:'MYR ' }} each</span>
 
           @if (item.stock > 0 && item.stock < 5) { <span class="stock-warning">⚠ Only {{ item.stock }} left</span>
             }
@@ -43,7 +43,7 @@
         </div>
 
         <!-- Line total -->
-        <span class="item-subtotal">{{ item.price * item.quantity | currency:'USD' }}</span>
+        <span class="item-subtotal">{{ item.price * item.quantity | currency:'MYR ' }}</span>
 
         <!-- Remove -->
         <button class="remove-btn" (click)="removeItem(item.id)" title="Remove item">
@@ -72,7 +72,7 @@
       </div>
       <div class="summary-row total-row">
         <span class="summary-label">Subtotal</span>
-        <span class="summary-value total">{{ subtotal() | currency:'USD' }}</span>
+        <span class="summary-value total">{{ subtotal() | currency:'MYR ' }}</span>
       </div>
     </div>
 

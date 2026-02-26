@@ -117,7 +117,7 @@
 
           <div class="card-footer">
             <div class="price-block">
-              <span class="price">{{ product.price | currency: 'USD' }}</span>
+              <span class="price">{{ product.price | currency: 'MYR ' }}</span>
               <span class="stock-info" [class.low]="product.stock < 5 && product.stock > 0">
                 {{
                 product.stock === 0
