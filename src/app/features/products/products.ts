@@ -6,6 +6,7 @@ import { Header } from '../../shared/header/header';
 import { Footer } from '../../shared/footer/footer';
 import { ProductService, Product } from '../../services/product-service';
 import { CartService } from '../../services/cart-service';
+import { combineLatest } from 'rxjs';
 
 @Component({
   selector: 'app-products',
@@ -31,33 +32,30 @@ export class Products implements OnInit {
     private productService: ProductService,
     private route: ActivatedRoute,
     private router: Router,
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.isLoading = true;
 
-    // Load brands from backend
     this.productService.getBrands().subscribe({
       next: brands => (this.brands = brands),
     });
 
-    // Load all products then filter by brand route param
-    this.productService.getProducts().subscribe({
-      next: products => {
+    combineLatest([
+      this.productService.getProducts(),
+      this.route.paramMap
+    ]).subscribe({
+      next: ([products, params]) => {
         this.products = products;
-        // Derive unique types from the loaded products
         this.types = [...new Set(products.map(p => p.type))];
         this.isLoading = false;
 
-        // Apply brand from route param if present
-        this.route.paramMap.subscribe(params => {
-          const brand = params.get('brand');
-          this.selectedBrands.clear();
-          if (brand) {
-            this.selectedBrands.add(this.capitalize(brand));
-          }
-          this.applyFilters();
-        });
+        const brand = params.get('brand');
+        this.selectedBrands.clear();
+        if (brand) {
+          this.selectedBrands.add(this.capitalize(brand));
+        }
+        this.applyFilters();
       },
       error: () => (this.isLoading = false),
     });

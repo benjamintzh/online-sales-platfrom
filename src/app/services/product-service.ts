@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 export interface Product {
   id: number;
@@ -33,7 +34,7 @@ interface ProductApiResponse {
 export class ProductService {
   private readonly API_URL = 'http://localhost:8080/api';
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient) { }
 
   // ── Public API ──────────────────────────────────────────────────────────────
 
@@ -42,23 +43,15 @@ export class ProductService {
     if (brand) params = params.set('brand', brand);
     if (categoryId != null) params = params.set('categoryId', categoryId.toString());
 
-    return new Observable(observer => {
-      this.http.get<ProductApiResponse[]>(`${this.API_URL}/products`, { params }).subscribe({
-        next: items => observer.next(items.map(this.mapProduct)),
-        error: err => observer.error(err),
-        complete: () => observer.complete(),
-      });
-    });
+    return this.http
+      .get<ProductApiResponse[]>(`${this.API_URL}/products`, { params })
+      .pipe(map(items => items.map(this.mapProduct)));
   }
 
   getProductById(id: number): Observable<Product> {
-    return new Observable(observer => {
-      this.http.get<ProductApiResponse>(`${this.API_URL}/products/${id}`).subscribe({
-        next: item => observer.next(this.mapProduct(item)),
-        error: err => observer.error(err),
-        complete: () => observer.complete(),
-      });
-    });
+    return this.http
+      .get<ProductApiResponse>(`${this.API_URL}/products/${id}`)
+      .pipe(map(this.mapProduct));
   }
 
   getBrands(): Observable<string[]> {
