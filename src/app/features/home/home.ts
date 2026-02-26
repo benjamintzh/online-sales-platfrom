@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser, CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Carousel } from '../../shared/carousel/carousel';
 import { Header } from '../../shared/header/header';
@@ -14,6 +14,8 @@ import { ProductService } from '../../services/product-service';
   styleUrls: ['./home.css'],
 })
 export class Home implements OnInit {
+  private platformId = inject(PLATFORM_ID);
+
   brands: string[] = [];
   visibleBrands: string[] = [];
   startIndex = 0;
@@ -21,6 +23,8 @@ export class Home implements OnInit {
   constructor(private productService: ProductService, private router: Router) {}
 
   ngOnInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+
     this.productService.getBrands().subscribe({
       next: brands => {
         this.brands = brands;

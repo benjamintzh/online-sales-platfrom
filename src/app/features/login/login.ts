@@ -110,4 +110,8 @@ export class Login {
       },
     });
   }
+
+  goHome(): void {
+    this.router.navigate(['/']);
+  }
 }

@@ -20,11 +20,7 @@
     <form *ngIf="isLoginMode" [formGroup]="loginForm" (ngSubmit)="onLogin()" class="auth-form">
       <div class="form-group">
         <label for="login-email">Email Address</label>
-        <input 
-          type="email" 
-          id="login-email" 
-          formControlName="email" 
-          placeholder="Enter your email"
+        <input type="email" id="login-email" formControlName="email" placeholder="Enter your email"
           [class.invalid]="loginEmail?.invalid && loginEmail?.touched">
         <span class="error-text" *ngIf="loginEmail?.invalid && loginEmail?.touched">
           <span *ngIf="loginEmail?.errors?.['required']">Email is required</span>
@@ -35,12 +31,8 @@
       <div class="form-group">
         <label for="login-password">Password</label>
         <div class="password-wrapper">
-          <input 
-            [type]="showPassword ? 'text' : 'password'" 
-            id="login-password" 
-            formControlName="password" 
-            placeholder="Enter your password"
-            [class.invalid]="loginPassword?.invalid && loginPassword?.touched">
+          <input [type]="showPassword ? 'text' : 'password'" id="login-password" formControlName="password"
+            placeholder="Enter your password" [class.invalid]="loginPassword?.invalid && loginPassword?.touched">
           <button type="button" class="toggle-password" (click)="togglePasswordVisibility()">
             {{ showPassword ? '👁️' : '👁️‍🗨️' }}
           </button>
@@ -62,17 +54,19 @@
       <button type="submit" class="btn-primary" [disabled]="loginForm.invalid">
         Login
       </button>
+
+      <div class="back-home-container">
+        <a href="#" (click)="goHome(); $event.preventDefault()" class="back-home">
+          Back to Home
+        </a>
+      </div>
     </form>
 
     <!-- Register Form -->
     <form *ngIf="!isLoginMode" [formGroup]="registerForm" (ngSubmit)="onRegister()" class="auth-form">
       <div class="form-group">
         <label for="register-name">Full Name</label>
-        <input 
-          type="text" 
-          id="register-name" 
-          formControlName="name" 
-          placeholder="Enter your full name"
+        <input type="text" id="register-name" formControlName="name" placeholder="Enter your full name"
           [class.invalid]="registerName?.invalid && registerName?.touched">
         <span class="error-text" *ngIf="registerName?.invalid && registerName?.touched">
           <span *ngIf="registerName?.errors?.['required']">Name is required</span>
@@ -82,11 +76,7 @@
 
       <div class="form-group">
         <label for="register-email">Email Address</label>
-        <input 
-          type="email" 
-          id="register-email" 
-          formControlName="email" 
-          placeholder="Enter your email"
+        <input type="email" id="register-email" formControlName="email" placeholder="Enter your email"
           [class.invalid]="registerEmail?.invalid && registerEmail?.touched">
         <span class="error-text" *ngIf="registerEmail?.invalid && registerEmail?.touched">
           <span *ngIf="registerEmail?.errors?.['required']">Email is required</span>
@@ -97,12 +87,8 @@
       <div class="form-group">
         <label for="register-password">Password</label>
         <div class="password-wrapper">
-          <input 
-            [type]="showPassword ? 'text' : 'password'" 
-            id="register-password" 
-            formControlName="password" 
-            placeholder="Create a password"
-            [class.invalid]="registerPassword?.invalid && registerPassword?.touched">
+          <input [type]="showPassword ? 'text' : 'password'" id="register-password" formControlName="password"
+            placeholder="Create a password" [class.invalid]="registerPassword?.invalid && registerPassword?.touched">
           <button type="button" class="toggle-password" (click)="togglePasswordVisibility()">
             {{ showPassword ? '👁️' : '👁️‍🗨️' }}
           </button>
@@ -115,11 +101,8 @@
 
       <div class="form-group">
         <label for="register-confirm-password">Confirm Password</label>
-        <input 
-          [type]="showPassword ? 'text' : 'password'" 
-          id="register-confirm-password" 
-          formControlName="confirmPassword" 
-          placeholder="Confirm your password"
+        <input [type]="showPassword ? 'text' : 'password'" id="register-confirm-password"
+          formControlName="confirmPassword" placeholder="Confirm your password"
           [class.invalid]="registerConfirmPassword?.invalid && registerConfirmPassword?.touched">
         <span class="error-text" *ngIf="registerConfirmPassword?.invalid && registerConfirmPassword?.touched">
           Password confirmation is required
@@ -134,11 +117,11 @@
     <!-- Toggle between login and register -->
     <div class="toggle-mode">
       <p *ngIf="isLoginMode">
-        Don't have an account? 
+        Don't have an account?
         <a href="#" (click)="toggleMode(); $event.preventDefault()">Register here</a>
       </p>
       <p *ngIf="!isLoginMode">
-        Already have an account? 
+        Already have an account?
         <a href="#" (click)="toggleMode(); $event.preventDefault()">Login here</a>
       </p>
     </div>
